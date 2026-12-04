@@ -105,6 +105,46 @@ state provably leaves the others untouched. The gym is the instrument that measu
 cd gym && python3 failure_gym.py   # numpy only; reproduces the report cards above in ~1 min
 ```
 
+### Act 5 — Editing for the game the browser actually plays
+
+The browser game in [`src/main.js`](src/main.js) does not use the same physics as the gym
+(`gym/assets/game.py`). The browser paddle is 2 cells wide, not 3. The start position, the miss rule
+and the brick collisions are also different. So v1–v4 were scored on a game this page does not play.
+In the browser, v4 gets past step 20 in only 55% of sampled games, and it never clears the board.
+
+[`gym/browser/`](gym/browser/) fixes this in four steps:
+
+1. **Exact port.** `browser_env.py` copies the `main.js` physics. `check_port.py` runs both
+   versions side by side in Node: 3,954 steps, 0 differences.
+2. **Exact oracle.** The ball path does not depend on the paddle, except at a catch. So one forward
+   simulation plus dynamic programming gives the set of safe actions in every state. All 10 browser
+   starts can be cleared.
+3. **Four ways to edit the weights**, each scored on 5,000 sampled games:
+
+   | Method | Past step 20 | Clears the board |
+   |---|---:|---:|
+   | A — closed-form W3 surgery (3 of 40 edits kept) | 56% | 0% |
+   | B — edit only W3 and b3 (165 numbers) | 62% | 0% |
+   | D — small edit to all weights | 99.7% | 13% |
+   | **C — anchored edit to all weights (browser v5)** | **99.995%** | **95%** |
+
+4. **DAgger.** Run C plays the edited policy, grades each visited state with the oracle, and fits all
+   17,253 weights with an L2 anchor to the original weights. The total change is about 4% of the
+   weights.
+
+The result is **browser v5** in the weights menu. In deterministic mode it clears all 10 possible games in
+the fewest possible steps. In 20,000 sampled games, 1 game lost before step 20. Weights, card and job:
+[HarleyCooper/grid-policy-mlp-browser-v5](https://huggingface.co/HarleyCooper/grid-policy-mlp-browser-v5).
+
+What the experiments show: edits to one decision do not stay local (A), and the frozen hidden layers
+cannot express a 2-wide paddle (B). A small change spread across all layers is enough (C).
+
+```bash
+python3 gym/browser/check_port.py                 # port vs main.js, needs node
+python3 gym/browser/evaluate.py                   # oracle + every weights file on browser physics
+python3 gym/browser/train.py --mode full --anchor 1e-4 --iters 15 --episodes 150 --epochs 40 --out run
+```
+
 ## Why it matters
 
 Normally, changing what an AI does means retraining: expensive, slow, and you can never be sure what else
@@ -126,6 +166,7 @@ open frontier.
 | `kimi-grid-breakout` | Closed-loop LLM Breakout environment (verifiers v1) | [Prime Intellect](https://app.primeintellect.ai/dashboard/environments/harleycooper/kimi-grid-breakout) |
 | `weight-space-breakout` | Weight-repair benchmark + the authoritative physics | [Prime Intellect](https://app.primeintellect.ai/dashboard/environments/harleycooper/weight-space-breakout) |
 | `gym/` | The failure gym: mine → diagnose → solve → gate → iterate | [`gym/failure_gym.py`](gym/failure_gym.py) |
+| `grid-policy-mlp-browser-v5` | Weights edited for the browser physics (DAgger, exact oracle) | [Hugging Face](https://huggingface.co/HarleyCooper/grid-policy-mlp-browser-v5) · [`gym/browser/`](gym/browser/) |
 
 ## Run it locally
 
