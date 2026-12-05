@@ -307,10 +307,16 @@
       <a href="https://app.primeintellect.ai/dashboard/environments/harleycooper/weight-space-breakout" target="_blank" rel="noopener">weight-space-breakout</a>:
       an AI is handed a deliberately broken policy and must repair its behavior with a handful of scalar edits,
       scored by simulation. Behavior becomes something you can <b>edit</b>, not just <b>grow</b>.</p>
-      <p>One honest note: the weights playing below are the original trained ones, unmodified. The repair half of
-      this story lives in that benchmark — and in
-      <a href="https://app.primeintellect.ai/dashboard/environments/harleycooper/kimi-grid-breakout" target="_blank" rel="noopener">kimi-grid-breakout</a>,
-      where language models play this same game closed-loop, move by move, graded by the physics itself.</p>
+      <p>One honest note: the weights that play below when the page opens are the original trained ones,
+      unmodified. The weights menu also holds edited versions. <b>LLM loop 01</b> is the first one that came out
+      of a deployed loop on this exact game: a language model (Kimi-K3) read the policy's failures, proposed
+      scalar edits, and a simulation gate decided what to keep. Three rounds, one patch promoted and two
+      rejected. The result changes <b>16 of the 17,253 numbers</b> and breaks 3.62 bricks per game instead of
+      2.96, measured on 1,024 games the editor never saw. It is a small repair: the policy still never clears
+      the board.
+      <a href="https://huggingface.co/HarleyCooper/grid-policy-mlp-browser-llm-loop-01" target="_blank" rel="noopener">Every prompt, patch and verdict is published</a>.
+      In <a href="https://app.primeintellect.ai/dashboard/environments/harleycooper/kimi-grid-breakout" target="_blank" rel="noopener">kimi-grid-breakout</a>,
+      language models play this same game closed-loop, move by move, graded by the physics itself.</p>
     </div>
 
     <div class="act">
@@ -363,6 +369,7 @@
             <option value="weights_v3.json">repaired v3 (+1.83 greedy, 17 losses/1000)</option>
             <option value="weights_v4.json">repaired v4 (+3.30 greedy, 20 losses/1000)</option>
             <option value="weights_browser_v5.json">browser v5 (DAgger edit, clears the board in 95% of sampled games)</option>
+            <option value="weights_llm_loop_01.json">LLM loop 01 (Kimi-K3 edit of 16 numbers, +0.66 bricks/game on unseen games)</option>
           </select>
         </div>
         <div class="field">

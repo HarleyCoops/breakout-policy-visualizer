@@ -145,6 +145,45 @@ python3 gym/browser/evaluate.py                   # oracle + every weights file 
 python3 gym/browser/train.py --mode full --anchor 1e-4 --iters 15 --episodes 150 --epochs 40 --out run
 ```
 
+### Act 6 — A deployed loop that edits the trained weights
+
+Acts 3–5 edited weights with scripts that ran offline. [`gym/loop/`](gym/loop/) is a loop that runs as a
+hosted job, on the trained PPO weights and on the browser physics:
+
+1. **Mine.** Play the current policy. The exact oracle from Act 5 grades every visited state and lists
+   the states where the policy puts probability on a losing action.
+2. **Edit.** A hosted language model reads those failures through tools. It can read weights, ask a
+   calculator for a closed-form readout edit, test a patch on practice games, and submit a patch of at
+   most 64 scalar edits. It never controls the paddle.
+3. **Gate.** A verifier compares the patch with the current weights on 512 fresh games with matched
+   random numbers. It promotes the patch only if the mean gain is above 0.10 bricks, the gain is more
+   than 2 standard errors above zero, and deterministic play does not get worse.
+4. **Audit.** After the last round, 1,024 games that the editor never saw compare the result with the
+   original weights. Every prompt, tool call, patch and verdict is published, rejected ones included.
+
+**First run, 5 December 2026.** Editor: Kimi-K3 through Hugging Face Inference Providers. Three rounds:
+
+| Round | What the editor submitted | Gate (512 games) | Decision |
+|---|---|---:|---|
+| 0 | Two calculator drafts that it chose, sized and combined (16 numbers in W3) | +0.56 bricks | **Promoted** |
+| 1 | Its own 4 edits to W3, from reading two hidden units | −0.16 bricks | Rejected |
+| 2 | Its own 2 edits to b3 | +0.07 bricks | Rejected (below 0.10) |
+
+On the audit, the policy breaks **3.62** bricks per game, up from **2.96** (gain 0.66, standard error
+0.08). It gets past step 20 in 61% of games, up from 47%. It still never clears the board. Of the 1,024
+audit games, 340 got better, 289 got worse and 395 did not change. The run cost $1.64 of inference.
+With the real `main.js` code and `Math.random`, 20,000 games give 3.70 bricks against 3.03.
+
+This is a small repair with a full audit trail. It is not browser v5: that version changes all 17,253
+numbers with training and clears the board. **LLM loop 01** in the weights menu changes 16 numbers.
+Records and weights: [HarleyCooper/grid-policy-mlp-browser-llm-loop-01](https://huggingface.co/HarleyCooper/grid-policy-mlp-browser-llm-loop-01).
+
+```bash
+python3 -m pytest -q gym/loop/test_trained_loop.py      # 32 tests
+python3 gym/loop/check_port.py                          # Python physics against main.js in Node
+python3 gym/loop/verify_records.py EXPERIMENT_DIR       # replay every gate and the audit from the records
+```
+
 ## Why it matters
 
 Normally, changing what an AI does means retraining: expensive, slow, and you can never be sure what else
