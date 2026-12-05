@@ -848,7 +848,7 @@ class ScriptedEditor:
         return msg, {"model": "scripted", "provider": "scripted", "usage": {}}
 
 
-def run_editor(editor, session, max_turns=30, wall_seconds=1500):
+def run_editor(editor, session, max_turns=30, wall_seconds=2400):
     """Tool loop. Ends when a patch is submitted, or when a budget ends (then no submission)."""
     user = ("Round %d. Start with get_overview. Then inspect failures, test patches, and submit. "
             "Previous rounds are listed in the overview." % session.round)
@@ -950,7 +950,10 @@ def write(path, obj):
 def run_loop(original, editor, out_dir, rounds=3, max_turns=30, max_tests=20, publish=None, editor_label="unknown"):
     plan = {"version": VERSION, "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "original_hash": fingerprint(original), "rounds": rounds, "editor": editor_label,
+            "code": os.environ.get("LOOP_CODE_REF", "local"), "inference_cost_cap_usd": getattr(editor, "cap", None),
             "max_editor_turns_per_round": max_turns, "max_practice_tests_per_round": max_tests,
+            "editor_wall_clock_seconds_per_round": 2400,
+            "no_submission_rule": "if the editor ends a round without a submission, nothing is submitted",
             "max_edits_per_patch": MAX_EDITS, "step_cap": STEP_CAP, "gate_rule": GATE_RULE,
             "seeds": {"mining": "20000+1000*round .. +119", "practice": "40000+128*round .. +127",
                       "promotion": "60000+512*round .. +511", "final_audit": "90000..91023"},
@@ -958,6 +961,12 @@ def run_loop(original, editor, out_dir, rounds=3, max_turns=30, max_tests=20, pu
             "final_audit": "original vs selected on audit seeds; never used for promotion, never shown to the editor",
             "physics": "exact port of src/main.js (2-cell paddle), HarleyCoops/breakout-policy-visualizer"}
     write(f"{out_dir}/plan.json", plan)
+    try:    # keep the exact code that ran next to its records
+        import shutil
+        os.makedirs(f"{out_dir}/code", exist_ok=True)
+        shutil.copyfile(os.path.abspath(__file__), f"{out_dir}/code/trained_loop.py")
+    except OSError:
+        pass
     if publish:
         publish("Freeze run plan before any editing")
     incumbent, history, summary_rounds = original, [], []
